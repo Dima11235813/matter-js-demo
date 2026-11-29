@@ -87,6 +87,21 @@ graph TD
     D -->|Production Release| E
 ```
 
+### Status snapshot (2026-11-29) · handoff · Drive for desktop still off: git (GitHub + `F:`/`H:` replicas) is the protection; the move to `D:\repos` still waits for the owner
+* **Machine at start (03:30):** preflight all OK (exit 0; the antivirus row now passes too), both replica drives present (`F:` is plugged in again: the push read OK, 27/27 on each, and `ls-remote` showed `HEAD` on both).
+* **Comms, rule 13** (workspace 2026-11-22-01: a status must not say OK about a measurement it did not take). Replied in **2026-11-29-01**:
+  * **Scheduled tasks:** this project owns none (Task Scheduler checked), so there is no catch-up burst of ours after boot.
+  * **CI Guards step: fixed** (`c67c3f0`). The main-chunk budget passed with no `index-*.js` to measure (the old guard exited 0 on a renamed chunk), and the leak scans read grep's exit 2 ("could not scan") as clean. Both now fail with their own message. The extracted step under `bash -e` passed 8 of 8 fake build trees; the old one 7 of 8.
+  * **Every other gate complies.** `CLAUDE.md` routine items 2 and 7 now cover preflight exit 2 (`UNKNOWN`), `-Gpu`, and the replica verdicts (`NOT RUN`/`PARTIAL`/`ISSUES`); new item 8.
+  * The reply file is uncommitted in `proj-mgmt` (the workspace manager commits comms).
+* **Task 4.5.16 fixed** (`400c96d`, a word lost on 3D → 2D; details in Epic 4):
+  * **Cause, measured:** a word pushed past the bottom edge and deleted as out of bounds. Separately, the letters game's merges ran in Discovery ("air" + "port" → "airport").
+  * **Fix:** word views keep words on the board; merges only in letters mode.
+  * **Probe** (Pixel 7, 4×, 40 words, 30 round trips): 38 → **40 of 40**.
+  * **Tests:** e2e 42 of 42 (2 new tests that fail on the old bundle), unit 388.
+* **Next:** F2 of Task 4.5.15, a source-mapped start-up profile (build with `--sourcemap hidden` into the scratchpad on `C:`), measured against the slow-phone baseline's `load` row (1.2–2.8 s at 4×). It's the worst stall left on slow phones.
+* **Owner items:** the phone play-test (3D switch, Connect bests on two devices); human-todo 14 (bank review), 11; 2 and 13 when hosting resumes.
+
 ### Status snapshot (2026-11-10) · handoff · Drive sync still off; the repository move to `D:\repos` is planned, not started
 * **Comms:** two open messages, both `needs: none`: the replica push fix (one pack per push, `WRITE FAILED` instead of false `REJECTED`), and the 10-24 validation. Sent **2026-11-10-02**: what would make this repository's move harder. The plan misses the store's links back into the repository (`C:\dev-store\matter-js-demo\node_modules\@lexical\{shared,server}` → `D:\GDrive\Dev\matter-js-demo\…`); they would dangle after a `Move-Item`. Also: no worktrees, no scheduled tasks; two config files name the old path (`.claude/tools/patchlib.py` docstring, `hosting-cpu-bench.mts` import).
 * **Taking Task 4.5.16** (a word lost on 3D → 2D, 2 of 24 probe runs): a correctness bug players would see, and the phone play-test needs the owner. New suspect from reading the code: the letters game's merge rule runs in the word views (see the task).
