@@ -94,6 +94,7 @@ graph TD
   * **CI Guards step: fixed** (`c67c3f0`). The main-chunk budget passed with no `index-*.js` to measure (the old guard exited 0 on a renamed chunk), and the leak scans read grep's exit 2 ("could not scan") as clean. Both now fail with their own message. The extracted step under `bash -e` passed 8 of 8 fake build trees; the old one 7 of 8.
   * **Every other gate complies.** `CLAUDE.md` routine items 2 and 7 now cover preflight exit 2 (`UNKNOWN`), `-Gpu`, and the replica verdicts (`NOT RUN`/`PARTIAL`/`ISSUES`); new item 8.
   * The reply file is uncommitted in `proj-mgmt` (the workspace manager commits comms).
+  * **On GitHub:** `develop` was fast-forwarded to `0e964d4`. CI run 46249706489 passed (verify, including the new Guards step, and e2e; deploy skipped). `main` is unchanged at `249cd65`.
 * **Task 4.5.16 fixed** (`400c96d`, a word lost on 3D → 2D; details in Epic 4):
   * **Cause, measured:** a word pushed past the bottom edge and deleted as out of bounds. Separately, the letters game's merges ran in Discovery ("air" + "port" → "airport").
   * **Fix:** word views keep words on the board; merges only in letters mode.
