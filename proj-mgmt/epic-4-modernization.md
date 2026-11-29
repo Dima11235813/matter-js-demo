@@ -51,9 +51,25 @@ Replace outdated build processes (like Create React App scripts) with a ultra-fa
 ### Feature 4.5: Follow-ups found 2026-09-22/23 (roadmap)
 * [ ] **Task 4.5.1**: Upgrade Material UI v4 → v5+ (v4 `Tooltip`/`MenuItem` use the deprecated `findDOMNode`, two dev-console warnings under StrictMode).
 * [x] **Task 4.5.2** (2026-09-25, via Epic 7 · Task 7.3.1): Sentry now initializes only when a build sets `VITE_SENTRY_DSN`. Originally: initialise Sentry only in production builds; dev errors currently reach the production Sentry project (it rate-limited during a dev session). **Planned in [Epic 7 · Task 7.3.1](epic-7-delivery-operations.md)** (2026-09-25): initialise only when a DSN is configured, upgrade 5 → current major, releases and source maps, fresh key with allowed domains.
-* [ ] **Task 4.5.16** (found 2026-11-01 by the slow-phone probe): a word can go missing when a crowded board comes back from 3D to 2D on a phone-sized screen. 40 → 39 words in 2 of 24 measured runs (emulated Pixel 7), on both the old and the new build. Suspect: a handed-over box spawned near an edge or overlapping another gets pushed out of the board, and out-of-bounds boxes are deleted. Exit: 0 lost in 30 round trips at 40 words (probe `counts`), with an e2e check of the count after 3D → 2D.
+* [x] **Task 4.5.16** (found 2026-11-01 by the slow-phone probe; fixed 2026-11-29): a word can go missing when a crowded board comes back from 3D to 2D on a phone-sized screen. 40 → 39 words in 2 of 24 measured runs (emulated Pixel 7), on both the old and the new build. Suspect: a handed-over box spawned near an edge or overlapping another gets pushed out of the board, and out-of-bounds boxes are deleted. Exit: 0 lost in 30 round trips at 40 words (probe `counts`), with an e2e check of the count after 3D → 2D.
   * **2026-11-10, second suspect (code reading, not yet measured):** the letters game's collision handler also runs in the word views. Two word boxes that hit each other hard enough can merge when their concatenation is a vocabulary word or a prefix of one ("air" + "port" → "airport"). Two words leave, one box arrives, so the count drops by one, or by two if the result isn't a known word. A crowded hand-off from 3D spawns boxes on top of each other, which is exactly a hard hit. Merging is documented only for letters mode (Feature 2.14).
   * **Plan:** probe `lostWord.probe.mjs` logs every merge and every vanished word, with its last position, over round trips. If merges explain the loss, run letter merges only in letters mode, with an e2e test (two words dropped on each other in Discovery stay two words). If it's the edge, clamp the hand-off spawns.
+  * **2026-11-29, measured** (probe rewritten, since the scratchpad copy was lost; emulated Pixel 7 at 4× CPU, 40 words, 30 round trips with 6 s in 3D each, as the slow-phone probe did; the e2e bundle built and served from `C:`):
+
+    | | Before the fix | After |
+    |---|---|---|
+    | Words at the end | 38 of 40 | **40 of 40** |
+    | Lost in round trips | 1 ("creation", round 24): **over the bottom edge**, last seen at y = 835 on the 839 px canvas, then deleted as out of bounds | 0 |
+    | Lost before the first switch | 1 (setup, not tracked) | 0 |
+    | Merges during the round trips | 0 | 0 |
+    | Merge hook check (air + port dropped on one spot) | 1 merge: the board became `["airport"]` | 0 merges: `["air", "port"]` |
+
+    So the edge caused the losses, and merges are a second, real bug that the random boards rarely hit. A word pair that spells a vocabulary word ("air" + "port") merged in Discovery on every hard hit.
+  * **Fix:**
+    * `CustomWorld.keepWordsOnBoard`: in the word views, a word pushed past the board edge goes back inside at rest before `Box.show` deletes it (it logs a warning). Letters mode keeps the original rule: a letter that falls off is gone.
+    * `CollisionHandler.checkCollision`: merges run only in letters mode (`sandbox`). The word views also no longer load the letters dictionary on their first collision.
+  * **Tests:** two new e2e tests ("two words that land on each other stay two words"; "a word pushed past the board edge comes back instead of vanishing"). Both fail on the old bundle (the board became `["airport"]`, and 39 of 40 words) and pass on the fix. Full suite 42 of 42 (1.8 min), unit 388.
+  * **Limit:** the rescue didn't fire during the 30 fixed rounds, so "0 lost after" against "1 lost before" is partly chance. The deterministic edge test is the proof.
 * [~] **Task 4.5.15** (✅ baseline 2026-11-01, [report](../docs/research/slow-phone-performance.md). Emulated Pixel 7 at 4× CPU with the GPU:
   * steady play holds about 60 fps in 2D and 3D with 40 words;
   * the worst stall is start-up until the vocabulary is ready: 1.2–2.8 s, single freezes up to 800 ms;

@@ -6,6 +6,7 @@ import { semanticEngine } from "../services/semanticEngine";
 import Matter, { Body, World, Pair } from "matter-js";
 import deps from "./Deps";
 import { logger } from "../utils/logger";
+import { stores } from "../stores";
 
 /** The parts of a Matter pair a merge needs; contacts made while the dictionary loads are kept as these. */
 export type Contact = Pick<Pair, "bodyA" | "bodyB" | "separation">
@@ -123,6 +124,9 @@ export class CollisionHandler {
 
     }
     checkCollision = (pair: Contact): boolean => {
+        // Merging is the letters game's rule (Feature 2.14), never the word views': there, two words that hit
+        // each other hard ("air" + "port") were replaced by one box, so a word vanished (Task 4.5.16).
+        if (stores.menuStore.view !== "sandbox") return false
         this.pair = pair
         //if separation threshold aka collision stength 
         //isn't big enough ignore the collision

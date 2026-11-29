@@ -385,6 +385,51 @@ type LettersWorld = {
 };
 const lettersWorld = () => (window.__lexical.deps as unknown as { activeWorld?: LettersWorld }).activeWorld;
 
+test('Discovery: two words that land on each other stay two words; letter merges are the letters game only (Task 4.5.16)', async ({ page }) => {
+  await openSandbox(page, '2d');
+  await page.bringToFront();
+  // A pair whose concatenation is a vocabulary word: the letters game's merge rule would join them.
+  const pair = await page.evaluate(() => {
+    const { semanticEngine } = window.__lexical as unknown as { semanticEngine: { lookup(w: string): unknown } };
+    return [['air', 'port'], ['foot', 'ball'], ['rain', 'bow'], ['sun', 'set'], ['every', 'one']]
+      .find(([a, b]) => semanticEngine.lookup(a) && semanticEngine.lookup(b) && semanticEngine.lookup(a + b));
+  });
+  expect(pair).toBeDefined();
+  const [a, b] = pair!;
+  await page.evaluate(() => (window.__lexical.deps.activeWorld as unknown as { removeWords(w: string[]): void }).removeWords(window.__lexical.deps.activeWorld!.wordTexts()));
+  // Dropped onto the same spot, as a crowded hand-off from 3D can do: they hit each other hard.
+  await page.evaluate(([x, y]) => {
+    const { deps } = window.__lexical as unknown as { deps: { pendingWordSpawns: { word: string; x: number; y: number }[]; browserInfo: { width: number; height: number } } };
+    const [cx, cy] = [deps.browserInfo.width / 2, deps.browserInfo.height * 0.7];
+    deps.pendingWordSpawns.push({ word: x, x: cx, y: cy }, { word: y, x: cx + 12, y: cy + 4 });
+  }, [a, b]);
+  await expect.poll(async () => (await boardWords(page)).sort(), { timeout: 10_000 }).toEqual([a, b].sort());
+  await page.waitForTimeout(3_000);
+  expect((await boardWords(page)).sort()).toEqual([a, b].sort());
+});
+
+test('Discovery: a word pushed past the board edge comes back instead of vanishing (Task 4.5.16)', async ({ page }) => {
+  await openSandbox(page, '2d');
+  await page.bringToFront();
+  const start = (await boardWords(page)).sort();
+  // A crowded 3D -> 2D hand-off on a phone squeezed a word through the floor; out-of-bounds boxes used to be deleted.
+  type WordBox = { text: string; embedding?: unknown; body: { position: { x: number; y: number } } | null };
+  const pushed = await page.evaluate(() => {
+    const { deps } = window.__lexical as unknown as { deps: { activeWorld: { shapesFac: { boxes: WordBox[] } }; browserInfo: { width: number; height: number } } };
+    const box = deps.activeWorld.shapesFac.boxes.find(b => b.embedding !== undefined && b.body)!;
+    box.body!.position.y = deps.browserInfo.height + 40;
+    return box.text;
+  });
+  await page.waitForTimeout(1_000);
+  expect((await boardWords(page)).sort()).toEqual(start);
+  const y = await page.evaluate(word => {
+    const { deps } = window.__lexical as unknown as { deps: { activeWorld: { shapesFac: { boxes: WordBox[] } }; browserInfo: { height: number } } };
+    const box = deps.activeWorld.shapesFac.boxes.find(b => b.text === word && b.body)!;
+    return box.body!.position.y <= deps.browserInfo.height;
+  }, pushed);
+  expect(y).toBe(true);
+});
+
 test('letters mode: dropped letters combine into words on a fresh page (T + H + E -> "the")', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => window.__lexical?.stores.menuStore.engineStatus === 'ready', null, { timeout: 30_000 });

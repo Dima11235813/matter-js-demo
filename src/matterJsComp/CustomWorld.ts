@@ -21,6 +21,7 @@ import { SemanticPhysics } from "./SemanticPhysics";
 import { SemanticOverlay } from "./SemanticOverlay";
 import { insideKeepOut } from "../physics/orbitalForces";
 import { palettes } from "../theme/palette";
+import { logger } from "../utils/logger";
 
 export enum EventClickType {
     CREATE_LETTER_BOX, DRAG_BOX, SELECT_LETTER
@@ -177,6 +178,27 @@ export class CustomWorld implements WordWorld {
             this.collisionHandler.removeBody(b.body!, false, b.matterId)
             if (b.embedding !== undefined) deps.pendingWordSpawns.push({ word: b.text, color: b.baseColor ?? b.color })
         })
+    }
+    /**
+     * Word views keep every word on the board (Task 4.5.16): a word squeezed past the edge (a crowded hand-off
+     * from 3D on a phone pushed one through the floor) goes back inside at rest, before Box.show would delete
+     * it as out of bounds. Letters mode keeps the original game's rule: a letter that falls off is gone.
+     */
+    keepWordsOnBoard = () => {
+        const { width, height } = deps.browserInfo
+        for (const box of this.shapesFac.boxes) {
+            const body = box.body
+            if (!body || box.embedding === undefined || box.previewBox) continue
+            const { x, y } = body.position
+            if (x >= 0 && x <= width && y >= 0 && y <= height) continue
+            const { w, h } = box.boxOptions
+            Matter.Body.setPosition(body, {
+                x: Math.min(Math.max(x, w / 2), Math.max(w / 2, width - w / 2)),
+                y: Math.min(Math.max(y, h / 2), Math.max(h / 2, height - h / 2)),
+            })
+            Matter.Body.setVelocity(body, { x: 0, y: 0 })
+            logger.warn(`Kept "${box.text}" on the board (it was pushed past the edge at ${Math.round(x)}, ${Math.round(y)})`)
+        }
     }
     private zoomSize = stores.gameStore.wordSize
     /** Zoom out on phones and crowded boards (Task 5.7.0); rechecked twice a second, applied in 0.05 steps. */
@@ -380,6 +402,7 @@ export class CustomWorld implements WordWorld {
             const { view } = stores.menuStore
             if (isWordView(view)) {
                 this.healBrokenBodies()
+                this.keepWordsOnBoard()
                 this.spawnQueuedWords()
                 this.restoreMolecules()
                 this.applyColorHints()
